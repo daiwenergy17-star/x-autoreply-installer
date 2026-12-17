@@ -1,0 +1,95 @@
+from typing import Literal
+
+
+AITask = Literal[
+    "reply",
+    "summary",
+    "translation",
+    "priority"
+]
+
+
+class AIEngine:
+
+    def __init__(self):
+        self.name = "THE METRIC AI ENGINE"
+        self.version = "0.1.0"
+
+    def process(
+        self,
+        task: AITask,
+        content: str,
+        language: str = "th"
+    ) -> dict:
+
+        if not content.strip():
+            raise ValueError("Content cannot be empty")
+
+        if task == "reply":
+            result = self._reply(content)
+
+        elif task == "summary":
+            result = self._summary(content)
+
+        elif task == "translation":
+            result = self._translation(
+                content,
+                language
+            )
+
+        elif task == "priority":
+            result = self._priority(content)
+
+        else:
+            raise ValueError("Unsupported AI task")
+
+        return {
+            "engine": self.name,
+            "version": self.version,
+            "task": task,
+            "result": result
+        }
+
+    def _reply(self, content: str) -> str:
+        return (
+            "ขอบคุณสำหรับข้อความครับ "
+            "ผมได้รับข้อมูลแล้ว และจะตรวจสอบให้ครับ"
+        )
+
+    def _summary(self, content: str) -> str:
+        words = content.split()
+
+        if len(words) <= 30:
+            return content
+
+        return " ".join(words[:30]) + "..."
+
+    def _translation(
+        self,
+        content: str,
+        language: str
+    ) -> str:
+        return (
+            f"[Translation to {language}] "
+            f"{content}"
+        )
+
+    def _priority(self, content: str) -> str:
+        urgent_words = [
+            "ด่วน",
+            "urgent",
+            "asap",
+            "ฉุกเฉิน",
+            "สำคัญมาก"
+        ]
+
+        text = content.lower()
+
+        for word in urgent_words:
+            if word in text:
+                return "high"
+
+        return "normal"
+
+
+ai_engine = AIEngine()

@@ -1,0 +1,12 @@
+#!/data/data/com.termux/files/usr/bin/sh
+
+THOTH_HOME="$HOME/THOTH_MIGRATION_IMPORT"
+
+cd "$THOTH_HOME" || exit 1
+
+# Prevent duplicate runtime
+if ! ps -ef | grep -q '[p]ython THOTH_KHEPRI_X/interfaces/runtime_server.py'; then
+    nohup env PYTHONPATH="$THOTH_HOME" \
+    python THOTH_KHEPRI_X/interfaces/runtime_server.py \
+    >> "$THOTH_HOME/logs/runtime-boot.log" 2>&1 &
+fi

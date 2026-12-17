@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>THE METRIC CHAT</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#0b1020;
+  --panel:#141c30;
+  --panel2:#1a2540;
+  --text:#edf2ff;
+  --muted:#8d9bb8;
+  --accent:#7c9cff;
+  --green:#39d6a0;
+  --border:#273450;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:system-ui,-apple-system,sans-serif;
+}
+.container {
+  width:min(1100px,100%);
+  margin:auto;
+  padding:22px 16px 50px;
+}
+header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:25px;
+}
+.brand {
+  font-size:19px;
+  font-weight:850;
+  letter-spacing:1px;
+}
+.brand span { color:var(--accent); }
+.status {
+  color:var(--green);
+  font-size:12px;
+}
+h1 { font-size:25px; margin:0 0 5px; }
+.subtitle { color:var(--muted); font-size:13px; }
+.toolbar {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  margin:22px 0 16px;
+  flex-wrap:wrap;
+}
+button {
+  background:var(--accent);
+  color:#081126;
+  border:0;
+  padding:11px 17px;
+  border-radius:10px;
+  font-weight:750;
+  cursor:pointer;
+}
+button:disabled { opacity:.5; }
+.grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:13px;
+}
+.card {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:15px;
+  padding:17px;
+  min-width:0;
+}
+.card .label { color:var(--muted); font-size:12px; }
+.card .value {
+  font-size:27px;
+  font-weight:800;
+  margin-top:8px;
+  overflow-wrap:anywhere;
+}
+.card .hint { color:var(--muted); font-size:11px; margin-top:4px; }
+.section { margin-top:27px; }
+.section h2 { font-size:17px; margin:0 0 13px; }
+.platform {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:13px 0;
+  border-bottom:1px solid var(--border);
+}
+.platform:last-child { border:0; }
+.platform-name { font-weight:700; text-transform:capitalize; }
+.platform-meta { color:var(--muted); font-size:12px; }
+.activity {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.message {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:13px;
+  padding:14px;
+}
+.message-top {
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  font-size:12px;
+  margin-bottom:8px;
+}
+.message-title { font-weight:750; }
+.message-platform { color:var(--accent); }
+.message-content {
+  font-size:13px;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+}
+.message-bottom {
+  color:var(--muted);
+  font-size:11px;
+  margin-top:9px;
+}
+.empty,.error {
+  color:var(--muted);
+  padding:20px;
+  text-align:center;
+  background:var(--panel);
+  border-radius:12px;
+}
+.error { color:#ff9b9b; }
+footer {
+  margin-top:30px;
+  color:var(--muted);
+  font-size:11px;
+  text-align:center;
+}
+@media(max-width:600px) {
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .card { padding:14px; }
+  .card .value { font-size:24px; }
+  h1 { font-size:22px; }
+}
+</style>
+    <link rel="stylesheet" href="inbox.css">
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">THE <span>METRIC</span> CHAT</div>
+    <div class="status">● API DASHBOARD</div>
+  </header>
+
+  <h1>Unified Inbox</h1>
+  <div class="subtitle" id="workspace">กำลังเชื่อมต่อ Workspace...</div>
+
+  <div class="toolbar">
+    <div class="subtitle" id="updated">รอโหลดข้อมูล</div>
+    <button id="refresh" onclick="loadDashboard()">↻ รีเฟรชข้อมูล</button>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">บทสนทนาทั้งหมด</div>
+      <div class="value" id="conversations">—</div>
+      <div class="hint">Total conversations</div>
+    </div>
+    <div class="card">
+      <div class="label">ข้อความทั้งหมด</div>
+      <div class="value" id="messages">—</div>
+      <div class="hint">Total messages</div>
+    </div>
+    <div class="card">
+      <div class="label">ยังไม่ได้อ่าน</div>
+      <div class="value" id="unread">—</div>
+      <div class="hint" id="unread-conversations">0 บทสนทนา</div>
+    </div>
+    <div class="card">
+      <div class="label">ข้อความขาเข้า</div>
+      <div class="value" id="inbound">—</div>
+      <div class="hint">Inbound messages</div>
+    </div>
+    <div class="card">
+      <div class="label">ข้อความขาออก</div>
+      <div class="value" id="outbound">—</div>
+      <div class="hint">Outbound messages</div>
+    </div>
+    <div class="card">
+      <div class="label">แพลตฟอร์ม</div>
+      <div class="value" id="platform-count">—</div>
+      <div class="hint">Connected sources in database</div>
+    </div>
+  </div>
+
+  <section class="section">
+    <h2>แพลตฟอร์ม</h2>
+    <section class="section" id="unified-inbox">
+<h2>กล่องข้อความรวม</h2>
+<div class="inbox-toolbar">
+<input id="inbox-search" type="search" placeholder="ค้นหาชื่อหรือข้อความ...">
+<button id="unread-filter" type="button">ทั้งหมด</button>
+<button id="inbox-refresh" type="button">รีเฟรชแชท</button>
+</div>
+<div class="inbox-layout">
+<div class="inbox-list" id="conversation-list"><div class="empty">กำลังโหลดบทสนทนา...</div></div>
+<div class="chat-panel">
+<div class="chat-header" id="chat-header"><div><div class="chat-header-title">เลือกบทสนทนา</div><div class="chat-header-meta">เลือกแชทเพื่ออ่านข้อความ</div></div></div>
+<div class="chat-messages" id="chat-messages"><div class="empty">ยังไม่ได้เลือกบทสนทนา</div></div>
+<form id="message-form" class="message-composer">
+<textarea id="message-input" rows="2" placeholder="พิมพ์ข้อความ..." required></textarea>
+<button id="send-button" type="submit">ส่งข้อความ</button>
+<div id="send-status" class="send-status"></div>
+</form>
+
+</div>
+</div>
+</section>
+<div class="card" id="platforms">
+      <div class="empty">กำลังโหลด...</div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>กิจกรรมล่าสุด</h2>
+    <div class="activity" id="activity">
+      <div class="empty">กำลังโหลด...</div>
+    </div>
+  </section>
+
+  <footer>THE METRIC CHAT · Unified Messaging Platform</footer>
+</div>
+
+<script>
+const WORKSPACE_ID = "c8e52aa2-442a-487f-a016-a638266b5e11";
+
+const number = value =>
+  Number(value || 0).toLocaleString("th-TH");
+
+function safe(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
+}
+
+function formatDate(value) {
+  if (!value) return "ไม่ระบุเวลา";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "ไม่ระบุเวลา";
+  return date.toLocaleString("th-TH");
+}
+
+async function loadDashboard() {
+  const button = document.getElementById("refresh");
+  button.disabled = true;
+  button.textContent = "กำลังโหลด...";
+
+  try {
+    const response = await fetch(
+      `/dashboard?workspace_id=${encodeURIComponent(WORKSPACE_ID)}`
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.detail || "ไม่สามารถโหลด Dashboard ได้");
+    }
+
+    const summary = data.summary || {};
+
+    document.getElementById("workspace").textContent =
+      data.workspace_name || "Workspace";
+
+    document.getElementById("conversations").textContent =
+      number(summary.total_conversations);
+
+    document.getElementById("messages").textContent =
+      number(summary.total_messages);
+
+    document.getElementById("unread").textContent =
+      number(summary.unread_messages);
+
+    document.getElementById("unread-conversations").textContent =
+      number(summary.unread_conversations) + " บทสนทนา";
+
+    document.getElementById("inbound").textContent =
+      number(summary.inbound_messages);
+
+    document.getElementById("outbound").textContent =
+      number(summary.outbound_messages);
+
+    const platforms = data.platforms || {};
+    const platformNames = Object.keys(platforms);
+
+    document.getElementById("platform-count").textContent =
+      number(platformNames.length);
+
+    document.getElementById("platforms").innerHTML =
+      platformNames.length
+      ? platformNames.map(name => {
+          const item = platforms[name];
+          return `
+            <div class="platform">
+              <div>
+                <div class="platform-name">${safe(name)}</div>
+                <div class="platform-meta">
+                  ${number(item.conversations)} บทสนทนา
+                </div>
+              </div>
+              <strong>${number(item.messages)} ข้อความ</strong>
+            </div>`;
+        }).join("")
+      : '<div class="empty">ยังไม่มีข้อมูลแพลตฟอร์ม</div>';
+
+    const activities = data.recent_activity || [];
+
+    document.getElementById("activity").innerHTML =
+      activities.length
+      ? activities.map(item => `
+          <article class="message">
+            <div class="message-top">
+              <span class="message-title">
+                ${safe(item.conversation_title || "บทสนทนา")}
+              </span>
+              <span class="message-platform">
+                ${safe(item.platform || "unknown")}
+              </span>
+            </div>
+            <div class="message-content">
+              ${safe(item.content || "[ไม่มีเนื้อหาข้อความ]")}
+            </div>
+            <div class="message-bottom">
+              ${safe(item.sender || "ไม่ทราบผู้ส่ง")}
+              · ${safe(item.direction || "unknown")}
+              · ${safe(formatDate(item.created_at))}
+            </div>
+          </article>
+        `).join("")
+      : '<div class="empty">ยังไม่มีกิจกรรม</div>';
+
+    document.getElementById("updated").textContent =
+      "อัปเดตล่าสุด " + new Date().toLocaleTimeString("th-TH");
+
+  } catch (error) {
+    document.getElementById("activity").innerHTML =
+      `<div class="error">${safe(error.message)}</div>`;
+    document.getElementById("updated").textContent =
+      "เชื่อมต่อไม่สำเร็จ";
+  } finally {
+    button.disabled = false;
+    button.textContent = "↻ รีเฟรชข้อมูล";
+  }
+}
+
+loadDashboard();
+</script>
+<script src="inbox.js?v=3"></script>
+</body>
+</html>

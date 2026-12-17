@@ -1,0 +1,250 @@
+import json
+import os
+import sqlite3
+import tempfile
+import unittest
+import uuid
+
+from THOTH_KHEPRI_X.contracts.task_contract import (
+    create_task_contract,
+)
+from THOTH_KHEPRI_X.governance.audit import init_db
+from THOTH_KHEPRI_X.migrations.ws021_schema import (
+    migrate_ws021_schema,
+)
+from THOTH_KHEPRI_X.persistence.task_repository import (
+    TaskRepository,
+)
+
+
+class TestTaskRepository(unittest.TestCase):
+
+    def setUp(self):
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(
+            self.tmpdir.name,
+            "repository_test.db",
+        )
+
+        init_db(self.db_path)
+        migration = migrate_ws021_schema(self.db_path)
+
+        self.assertEqual(migration["status"], "APPLIED")
+
+        self.repository = TaskRepository(self.db_path)
+
+    def tearDown(self):
+        self.tmpdir.cleanup()
+
+    def make_task(self, **kwargs):
+        defaults = {
+            "objective": "Repository integration test",
+            "task_category": "analysis",
+            "requester": "founder",
+            "risk_level": 2,
+            "provenance": {
+                "source_type": "UNIT_TEST",
+                "source_ref": "test_task_repository",
+            },
+            "context": {
+                "nested": {
+                    "source": "temporary_database",
+                },
+            },
+        }
+        defaults.update(kwargs)
+        return create_task_contract(**defaults)
+
+    def counts(self):
+        conn = sqlite3.connect(self.db_path)
+        try:
+            return {
+                table: conn.execute(
+                    f"SELECT COUNT(*) FROM {table}"
+                ).fetchone()[0]
+                for table in (
+                    "agent_tasks",
+                    "agent_task_events",
+                    "agent_event_outbox",
+                )
+            }
+        finally:
+            conn.close()
+
+    def test_create_task_persists_all_three_records(self):
+        task = self.make_task()
+
+        result = self.repository.create_task(task)
+
+        self.assertEqual(result["task_id"], task.task_id)
+        self.assertEqual(result["event_type"], "TASK_CREATED")
+        self.assertEqual(result["state"], "CREATED")
+        self.assertEqual(result["outbox_status"], "PENDING")
+        self.assertEqual(result["event_id"], result["message_id"])
+
+        self.assertEqual(
+            self.counts(),
+            {
+                "agent_tasks": 1,
+                "agent_task_events": 1,
+                "agent_event_outbox": 1,
+            },
+        )
+
+    def test_event_and_outbox_reference_same_task_and_event(self):
+        task = self.make_task()
+        result = self.repository.create_task(task)
+
+        conn = sqlite3.connect(self.db_path)
+        try:
+            event = conn.execute(
+                """
+                SELECT event_id, task_id, event_type, actor, payload_json
+                FROM agent_task_events
+                """
+            ).fetchone()
+
+            outbox = conn.execute(
+                """
+                SELECT message_id, event_json, status, attempts
+                FROM agent_event_outbox
+                """
+            ).fetchone()
+
+            envelope = json.loads(outbox[1])
+
+            self.assertEqual(event[0], result["event_id"])
+            self.assertEqual(event[1], task.task_id)
+            self.assertEqual(event[2], "TASK_CREATED")
+            self.assertEqual(event[3], task.requester)
+
+            self.assertEqual(outbox[0], result["message_id"])
+            self.assertEqual(outbox[2], "PENDING")
+            self.assertEqual(outbox[3], 0)
+
+            self.assertEqual(envelope["event_id"], event[0])
+            self.assertEqual(envelope["task_id"], event[1])
+            self.assertEqual(envelope["event_type"], event[2])
+        finally:
+            conn.close()
+
+    def test_valid_legacy_task_id_is_linked(self):
+        conn = sqlite3.connect(self.db_path)
+        try:
+            cursor = conn.execute(
+                """
+                INSERT INTO task_queue (agent_name, task_payload, status)
+                VALUES (?, ?, ?)
+                """,
+                ("legacy-agent", "legacy payload", "PENDING"),
+            )
+            legacy_id = cursor.lastrowid
+            conn.commit()
+        finally:
+            conn.close()
+
+        task = self.make_task()
+        self.repository.create_task(
+            task,
+            legacy_task_id=legacy_id,
+        )
+
+        conn = sqlite3.connect(self.db_path)
+        try:
+            row = conn.execute(
+                "SELECT legacy_task_id FROM agent_tasks WHERE task_id=?",
+                (task.task_id,),
+            ).fetchone()
+            legacy = conn.execute(
+                "SELECT status FROM task_queue WHERE task_id=?",
+                (legacy_id,),
+            ).fetchone()
+
+            self.assertEqual(row[0], legacy_id)
+            self.assertEqual(legacy[0], "PENDING")
+        finally:
+            conn.close()
+
+    def test_invalid_legacy_id_rolls_back_everything(self):
+        task = self.make_task()
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.repository.create_task(
+                task,
+                legacy_task_id=999999,
+            )
+
+        self.assertEqual(
+            self.counts(),
+            {
+                "agent_tasks": 0,
+                "agent_task_events": 0,
+                "agent_event_outbox": 0,
+            },
+        )
+
+    def test_duplicate_task_id_rolls_back_second_attempt(self):
+        task = self.make_task()
+        self.repository.create_task(task)
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.repository.create_task(task)
+
+        self.assertEqual(
+            self.counts(),
+            {
+                "agent_tasks": 1,
+                "agent_task_events": 1,
+                "agent_event_outbox": 1,
+            },
+        )
+
+    def test_missing_parent_rolls_back_everything(self):
+        task = self.make_task(
+            parent_task_id=str(uuid.uuid4()),
+        )
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.repository.create_task(task)
+
+        self.assertEqual(
+            self.counts(),
+            {
+                "agent_tasks": 0,
+                "agent_task_events": 0,
+                "agent_event_outbox": 0,
+            },
+        )
+
+    def test_missing_database_is_not_created(self):
+        missing = os.path.join(
+            self.tmpdir.name,
+            "must_not_be_created.db",
+        )
+
+        with self.assertRaises(FileNotFoundError):
+            TaskRepository(missing)
+
+        self.assertFalse(os.path.exists(missing))
+
+    def test_invalid_legacy_id_type_is_rejected(self):
+        task = self.make_task()
+
+        with self.assertRaises(ValueError):
+            self.repository.create_task(
+                task,
+                legacy_task_id=True,
+            )
+
+        self.assertEqual(
+            self.counts(),
+            {
+                "agent_tasks": 0,
+                "agent_task_events": 0,
+                "agent_event_outbox": 0,
+            },
+        )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

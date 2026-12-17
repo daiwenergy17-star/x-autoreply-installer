@@ -1,0 +1,20 @@
+from typing import Literal
+from pydantic import BaseModel, Field
+
+
+class WorkspaceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=150)
+    type: Literal["personal", "business"]
+
+
+class ConversationCreate(BaseModel):
+    workspace_id: str
+    platform: str = Field(min_length=1, max_length=40)
+    title: str = Field(min_length=1, max_length=255)
+
+
+class MessageCreate(BaseModel):
+    sender: str = Field(min_length=1, max_length=255)
+    content: str = Field(min_length=1)
+    direction: Literal["inbound", "outbound"]
+    source_type: Literal["api", "notification", "manual"]

@@ -1,0 +1,5 @@
+[user]
+	name = ATHENS Autonomous
+	email = athens@local.dev
+[credential]
+	helper = store

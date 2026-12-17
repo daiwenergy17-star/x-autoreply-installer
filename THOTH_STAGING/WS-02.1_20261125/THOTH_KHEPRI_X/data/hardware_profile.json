@@ -1,0 +1,10 @@
+{
+    "device_target": "HUAWEI Mate 30 Pro (LIO-L29)",
+    "os_platform": "Android-10-aarch64-64bit",
+    "architecture": "aarch64",
+    "python_version": "3.14.10",
+    "cpu_cores": 8,
+    "processor": "HUAWEI Kirin 990",
+    "total_ram_gb": 8.0,
+    "storage_available_gb": 203.97
+}

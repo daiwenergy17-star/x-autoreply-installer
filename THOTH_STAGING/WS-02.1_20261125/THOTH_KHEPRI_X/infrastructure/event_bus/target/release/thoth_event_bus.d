@@ -1,0 +1,1 @@
+/data/data/com.termux/files/home/THOTH_MIGRATION_IMPORT/THOTH_KHEPRI_X/infrastructure/event_bus/target/release/thoth_event_bus: /data/data/com.termux/files/home/THOTH_MIGRATION_IMPORT/THOTH_KHEPRI_X/infrastructure/event_bus/src/main.rs
