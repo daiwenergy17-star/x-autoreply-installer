@@ -1,0 +1,25 @@
+name: Build Windows Installer
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deps
+        run: |
+          pip install -r requirements.txt
+          pip install -r requirements-gui.txt
+          python -m playwright install chromium
+      - name: Build
+        run: python build_installer.py
+      - name: Upload Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: X-AutoReply-Setup
+          path: build/X-AutoReply-Setup-*.exe
+          retention-days: 30
